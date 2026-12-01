@@ -14,7 +14,10 @@ async function check(browser, job) {
   await page.route('**/*', (r) => { const u = new URL(r.request().url()); return u.origin === new URL(site).origin && r.request().method() === 'GET' ? r.continue() : /^(data|blob):/.test(u.protocol) ? r.continue() : r.abort(); });
   try {
     await page.addInitScript(() => { try { localStorage.setItem('pg:apex-rush:gfx', '"low"'); } catch (e) { /* no storage */ } });
-    await page.goto(site + '/play/apex-rush/'); await page.waitForFunction(() => window.GP && GP._apex && GP._apex.FE && GP._apex.FE.on); await page.evaluate(() => GP.loadLib('lib/apexedit'));
+    const bad = []; page.on('response', (r) => { if (r.status() >= 400 && bad.length < 5) bad.push(r.status() + ' ' + new URL(r.url()).pathname); });
+    const res = await page.goto(site + '/play/apex-rush/'); console.log('page', res && res.status(), res && res.headers()['cf-mitigated'] ? 'Cloudflare challenge' : '', await page.title());
+    try { await page.waitForFunction(() => window.GP && GP._apex && GP._apex.FE && GP._apex.FE.on, null, { timeout: 150000 }); }
+    catch (e) { const t = await page.evaluate(() => document.title + ' | ' + (document.body ? document.body.innerText.slice(0, 160).replace(/\s+/g, ' ') : '')).catch(() => ''); throw new Error('the game did not open on ' + site + ': ' + t + ' ' + bad.join(', ')); } await page.evaluate(() => GP.loadLib('lib/apexedit'));
     const pre = await page.evaluate(async (j) => {
       const U = GP._um, n = U.cleanName(j.title); if (n !== j.title || U.nameBad(n)) return 'name';
       let d, run; try { d = JSON.parse(j.map); run = JSON.parse(j.run); } catch (e) { return 'map'; } if (j.map.length > U.LIM.bytes || j.run.length > U.LIM.bytes) return 'limits';
