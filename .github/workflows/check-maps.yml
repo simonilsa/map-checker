@@ -1,0 +1,29 @@
+name: Check player maps
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: check-maps
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://gameolo.com' }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: queue
+        run: node check.mjs --count >> "$GITHUB_OUTPUT"
+      - if: steps.queue.outputs.waiting != '0'
+        run: npm ci && npx playwright install --with-deps chromium-headless-shell
+      - if: steps.queue.outputs.waiting != '0'
+        run: node check.mjs
